@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tuition Invoice Generator</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- html2pdf.js for crisp client-side PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Header / Navigation -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon">
+          <i data-lucide="receipt"></i>
+        </div>
+        <div>
+          <h1>Tuition Invoice Generator</h1>
+          <p class="subtitle">Generate professional fee invoices instantly</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btnSettingsToggle" class="btn btn-outline" title="Institute & Signature Settings">
+          <i data-lucide="settings"></i>
+          <span>Settings</span>
+        </button>
+        <button id="btnHistoryToggle" class="btn btn-outline" title="Invoice History">
+          <i data-lucide="history"></i>
+          <span>History</span>
+        </button>
+        <button id="btnGeneratePdf" class="btn btn-primary" title="Download PDF">
+          <i data-lucide="download"></i>
+          <span>PDF</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Workspace (Split: Editor Form vs Live Preview) -->
+    <main class="main-content">
+      <!-- Left Panel: Invoice Editor -->
+      <section class="editor-panel" id="editorPanel">
+        <div class="card editor-card">
+          <div class="card-header">
+            <div class="card-title">
+              <i data-lucide="file-edit"></i>
+              <h2>Invoice Details</h2>
+            </div>
+            <div class="invoice-number-badge">
+              <span>Invoice #:</span>
+              <strong id="displayInvoiceNumBadge">INV-001</strong>
+            </div>
+          </div>
+
+          <form id="invoiceForm" onsubmit="event.preventDefault();">
+            <!-- Row 1: Invoice metadata -->
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="invoiceNumber">Invoice Number <span class="required">*</span></label>
+                <div class="input-with-icon">
+                  <i data-lucide="hash"></i>
+                  <input type="text" id="invoiceNumber" placeholder="INV-001" required>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="invoiceDate">Invoice Date <span class="required">*</span></label>
+                <div class="input-with-icon">
+                  <i data-lucide="calendar"></i>
+                  <input type="date" id="invoiceDate" required>
+                </div>
+              </div>
+            </div>
+
+            <!-- Student Info -->
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="studentName">Student Name <span class="required">*</span></label>
+                <div class="input-with-icon">
+                  <i data-lucide="user"></i>
+                  <input type="text" id="studentName" placeholder="e.g. Naisha Thacker" required>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="studentContact">Contact / Roll No. (Optional)</label>
+                <div class="input-with-icon">
+                  <i data-lucide="phone"></i>
+                  <input type="text" id="studentContact" placeholder="e.g. +91 98765 43210 or Roll #14">
+                </div>
+              </div>
+            </div>
+
+            <!-- Class / Semester Selector -->
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="academicType">Standard / Level</label>
+                <div class="input-with-icon">
+                  <i data-lucide="book-open"></i>
+                  <select id="academicType">
+                    <option value="Class">School Class (Std)</option>
+                    <option value="Semester">College Semester (Sem)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="academicNumber" id="academicNumberLabel">Class / Standard Number</label>
+                <div class="input-with-icon">
+                  <i data-lucide="hash"></i>
+                  <input type="text" id="academicNumber" placeholder="e.g. 9th, 10th or 1, 2...">
+                </div>
+              </div>
+            </div>
+
+            <!-- Items Table Input -->
+            <div class="items-section">
+              <div class="items-header">
+                <h3>Courses & Fees</h3>
+                <button type="button" id="btnAddItem" class="btn btn-sm btn-secondary">
+                  <i data-lucide="plus"></i> Add Subject / Item
+                </button>
+              </div>
+
+              <div class="table-responsive">
+                <table class="items-edit-table" id="itemsTable">
+                  <thead>
+                    <tr>
+                      <th style="width: 40px;">#</th>
+                      <th>Subject</th>
+                      <th style="width: 140px;">Fees</th>
+                      <th style="width: 45px;"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="itemsTableBody">
+                    <!-- Dynamic Item Rows populated by JS -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Payment Breakdown (Discount, Paid, Balance) -->
+            <div class="calculation-section">
+              <div class="calc-grid">
+                <div class="form-group">
+                  <label for="notesInput">Notes / Instructions / Terms</label>
+                  <textarea id="notesInput" rows="3" placeholder="e.g. Fees once paid are non-refundable. Next installment due by 10th of next month."></textarea>
+                </div>
+
+                <div class="totals-form">
+                  <div class="totals-row">
+                    <span>Subtotal:</span>
+                    <strong id="formSubtotal">₹ 0.00</strong>
+                  </div>
+
+                  <div class="form-group horizontal-group">
+                    <label for="discountAmount">Discount (- ₹):</label>
+                    <input type="number" id="discountAmount" placeholder="0" min="0" step="any">
+                  </div>
+
+                  <div class="totals-row highlight-row">
+                    <span>Grand Total:</span>
+                    <strong id="formGrandTotal">₹ 0.00</strong>
+                  </div>
+
+                  <div class="form-group horizontal-group">
+                    <label for="paidAmount">Amount Paid (₹):</label>
+                    <input type="number" id="paidAmount" placeholder="0" min="0" step="any">
+                  </div>
+
+                  <div class="form-group horizontal-group">
+                    <label for="paymentMode">Payment Mode:</label>
+                    <select id="paymentMode" style="width: 100px; padding: 4px 6px;">
+                      <option value="Cash">Cash</option>
+                      <option value="Online">Online</option>
+                    </select>
+                  </div>
+
+                  <div class="totals-row balance-row">
+                    <span>Remaining Balance:</span>
+                    <strong id="formBalance">₹ 0.00</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="form-footer-actions">
+              <button type="button" id="btnResetForm" class="btn btn-outline">
+                <i data-lucide="rotate-ccw"></i> Reset Fields
+              </button>
+              <button type="button" id="btnSaveInvoice" class="btn btn-secondary">
+                <i data-lucide="save"></i> Save & Auto-Increment
+              </button>
+              <button type="button" id="btnDownloadPdfBottom" class="btn btn-primary">
+                <i data-lucide="printer"></i> Generate & Download PDF
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Right Panel: Live Invoice Preview (A4 Formatted for Print & PDF) -->
+      <section class="preview-panel" id="previewPanel">
+        <div class="preview-toolbar">
+          <span class="preview-tag"><i data-lucide="eye"></i> Live PDF Preview</span>
+          <div class="toolbar-actions">
+            <button id="btnPrintDirect" class="btn btn-sm btn-outline" title="Print Directly">
+              <i data-lucide="printer"></i> Print
+            </button>
+            <button id="btnZoomToggle" class="btn btn-sm btn-outline" title="Fit to width / 100%">
+              <i data-lucide="maximize-2"></i> Fit
+            </button>
+          </div>
+        </div>
+
+        <div class="preview-viewport" id="previewViewport">
+          <!-- Scaler container to ensure 100% width auto-fit on mobile screens -->
+          <div class="invoice-sheet-scaler" id="invoiceSheetScaler">
+            <!-- The Actual Invoice DOM Element that gets exported to PDF -->
+            <div class="invoice-sheet" id="invoicePaper">
+              <!-- Header Banner (Blue stylish top banner matching reference) -->
+              <div class="inv-header-banner">
+              <div class="inv-brand-wrapper">
+                <div class="inv-logo-box" id="invLogoContainer">
+                  <img id="invLogoImg" src="" alt="Tuition Logo" style="display: none;">
+                  <div id="invLogoFallback" class="inv-logo-placeholder">
+                    <i data-lucide="graduation-cap"></i>
+                  </div>
+                </div>
+                <div class="inv-institute-info">
+                  <h1 class="inv-institute-name" id="invInstituteName">Creative Concepts</h1>
+                  <p class="inv-tagline" id="invTagline">"Learn Creatively, Succeed Naturally"</p>
+                  <p class="inv-institute-contact" id="invInstituteContact">Ahmedabad, Gujarat | Phone: +91 98765 43210</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Invoice Title & Sub-header -->
+            <div class="inv-sub-header">
+              <h2 class="inv-main-title">INVOICE</h2>
+            </div>
+
+            <!-- Client Info & Invoice Meta -->
+            <div class="inv-details-row">
+              <div class="inv-bill-to">
+                <span class="inv-label">Bill To</span>
+                <h3 class="inv-student-name" id="invStudentName">Student Name</h3>
+                <div class="inv-student-meta" id="invStudentMeta"></div>
+              </div>
+
+              <div class="inv-meta-right">
+                <div class="inv-meta-number" id="invDisplayNumber">INV15</div>
+                <div class="inv-meta-date" id="invDisplayDate">07-05-2026</div>
+              </div>
+            </div>
+
+            <!-- Invoice Table -->
+            <div class="inv-table-wrapper">
+              <table class="inv-table">
+                <thead>
+                  <tr>
+                    <th class="col-sr">Sr no.</th>
+                    <th class="col-product">Subject</th>
+                    <th class="col-amount">Fees</th>
+                  </tr>
+                </thead>
+                <tbody id="invPreviewTableBody">
+                  <!-- Injected via JS -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Bottom Section: Notes & Totals, then Thank You & Signature at bottom -->
+            <div class="inv-bottom-section">
+              <div class="inv-notes-block">
+                <div class="inv-notes-title">Please Note</div>
+                <div class="inv-notes-content" id="invNotesPreview">
+                  Fees once paid are non-refundable. Please keep this invoice receipt for future reference.
+                </div>
+              </div>
+
+              <div class="inv-totals-box">
+                <!-- Totals Table -->
+                <table class="inv-totals-table">
+                  <tr>
+                    <td class="tot-lbl">Total</td>
+                    <td class="tot-val" id="invTotalVal">₹ 0.00</td>
+                  </tr>
+                  <tr id="invDiscountRow">
+                    <td class="tot-lbl">(-) Discount</td>
+                    <td class="tot-val" id="invDiscountVal">₹ 0.00</td>
+                  </tr>
+                  <tr class="inv-grand-total-row">
+                    <td class="tot-lbl">Grand Total</td>
+                    <td class="tot-val" id="invGrandTotalVal">₹ 0.00</td>
+                  </tr>
+                  <tr id="invPaidRow">
+                    <td class="tot-lbl">(-) Paid <span id="invPaidDateBadge" style="font-size:10px; font-weight:normal;"></span></td>
+                    <td class="tot-val" id="invPaidVal">₹ 0.00</td>
+                  </tr>
+                  <tr class="inv-balance-row">
+                    <td class="tot-lbl">Balance</td>
+                    <td class="tot-val" id="invBalanceVal">₹ 0.00</td>
+                  </tr>
+                </table>
+              </div>
+            </div>
+
+            <!-- Bottom Row: Received with Thanks on left, Signature on right -->
+            <div class="inv-final-bottom-row">
+              <div class="inv-thankyou-msg" id="invThankyou">
+                Received with Thanks ✨
+              </div>
+
+              <div class="inv-signature-wrapper">
+                <div class="inv-sig-img-box">
+                  <img id="invSigImg" src="" alt="Authorized Signature" style="display: none;">
+                  <div id="invSigFallback" class="inv-sig-placeholder">
+                    <span>Sign Above</span>
+                  </div>
+                </div>
+                <div class="inv-sig-title" id="invSigLabel">Authorized Signature</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+    <!-- Modal 1: Settings Modal -->
+    <div class="modal-overlay" id="settingsModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div class="modal-title">
+            <i data-lucide="sliders"></i>
+            <h3>Institute & Signature Settings</h3>
+          </div>
+          <button class="modal-close" id="btnCloseSettings">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-help-text">These settings will be saved locally in your browser so you don't have to re-enter them each time.</p>
+          
+          <div class="form-group">
+            <label for="settingInstituteName">Tuition / Institute Name <span class="required">*</span></label>
+            <input type="text" id="settingInstituteName" placeholder="e.g. Creative Concepts">
+          </div>
+
+          <div class="form-group">
+            <label for="settingTagline">Institute Tagline / Subtitle</label>
+            <input type="text" id="settingTagline" placeholder="e.g. Learn Creatively, Succeed Naturally">
+          </div>
+
+          <div class="form-group">
+            <label for="settingContactInfo">Contact Info & Address (Single Line)</label>
+            <input type="text" id="settingContactInfo" placeholder="e.g. 102 Science City Road, Ahmedabad | +91 98765 43210">
+          </div>
+
+          <div class="settings-two-cols">
+            <!-- Logo Upload -->
+            <div class="upload-box">
+              <label class="upload-label">
+                <i data-lucide="image"></i> Institute Logo (PNG, JPG, JPEG)
+              </label>
+              <div class="upload-dropzone" id="logoDropzone">
+                <img id="logoPreviewImg" src="" alt="Logo Preview" style="display: none;">
+                <div id="logoDropContent">
+                  <i data-lucide="upload-cloud"></i>
+                  <span>Click to browse or drop logo</span>
+                  <small>Max 2MB (PNG / JPG / JPEG)</small>
+                </div>
+                <input type="file" id="logoFileInput" accept="image/png, image/jpeg, image/jpg" style="display:none;">
+              </div>
+              <button type="button" id="btnRemoveLogo" class="btn btn-sm btn-outline text-danger" style="margin-top: 8px; display: none;">
+                <i data-lucide="trash-2"></i> Remove Logo
+              </button>
+            </div>
+
+            <!-- Signature Upload -->
+            <div class="upload-box">
+              <label class="upload-label">
+                <i data-lucide="pen-tool"></i> Authorized Signature (PNG, JPG, JPEG)
+              </label>
+              <div class="upload-dropzone" id="sigDropzone">
+                <img id="sigPreviewImg" src="" alt="Signature Preview" style="display: none;">
+                <div id="sigDropContent">
+                  <i data-lucide="signature"></i>
+                  <span>Click to browse or drop signature</span>
+                  <small>Transparent PNG recommended</small>
+                </div>
+                <input type="file" id="sigFileInput" accept="image/png, image/jpeg, image/jpg" style="display:none;">
+              </div>
+              <button type="button" id="btnRemoveSig" class="btn btn-sm btn-outline text-danger" style="margin-top: 8px; display: none;">
+                <i data-lucide="trash-2"></i> Remove Signature
+              </button>
+            </div>
+          </div>
+
+          <div class="form-grid-2" style="margin-top: 16px;">
+            <div class="form-group">
+              <label for="settingInvoicePrefix">Invoice Prefix</label>
+              <input type="text" id="settingInvoicePrefix" placeholder="e.g. INV or INV-">
+            </div>
+            <div class="form-group">
+              <label for="settingNextInvoiceSeq">Next Invoice Number (Counter)</label>
+              <input type="number" id="settingNextInvoiceSeq" min="1" placeholder="1">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="settingCurrency">Currency Symbol</label>
+            <select id="settingCurrency">
+              <option value="₹">₹ (INR - Indian Rupee)</option>
+              <option value="$">$ (USD - US Dollar)</option>
+              <option value="€">€ (EUR - Euro)</option>
+              <option value="£">£ (GBP - British Pound)</option>
+              <option value="AED">AED (UAE Dirham)</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btnCancelSettings">Cancel</button>
+          <button type="button" class="btn btn-primary" id="btnSaveSettings">
+            <i data-lucide="check"></i> Save Settings
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 2: Invoices History Modal -->
+    <div class="modal-overlay" id="historyModal">
+      <div class="modal-card wide-modal">
+        <div class="modal-header">
+          <div class="modal-title">
+            <i data-lucide="archive"></i>
+            <h3>Saved Invoices History</h3>
+          </div>
+          <button class="modal-close" id="btnCloseHistory">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="history-table-container">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Invoice #</th>
+                  <th>Date</th>
+                  <th>Student Name</th>
+                  <th>Grand Total</th>
+                  <th>Balance</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody">
+                <!-- Dynamically generated rows -->
+              </tbody>
+            </table>
+          </div>
+          <p id="noHistoryMsg" class="no-history-msg" style="display:none;">No saved invoices found yet. Create and save your first invoice!</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btnClearHistory" class="btn btn-outline text-danger">
+            <i data-lucide="trash"></i> Clear All History
+          </button>
+          <button type="button" class="btn btn-secondary" id="btnCloseHistoryBtn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast" class="toast">Invoice saved successfully!</div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
