@@ -653,6 +653,21 @@ function validateInvoiceForm() {
     return false;
   }
 
+  // Prevent duplicate subject names in the same invoice
+  const seenSubjects = new Set();
+  const nameInputs = elements.itemsTableBody ? elements.itemsTableBody.querySelectorAll('.input-item-name') : [];
+  for (let i = 0; i < currentItems.length; i++) {
+    const name = (currentItems[i].name || '').trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seenSubjects.has(key)) {
+      showToast(`⚠️ Duplicate subject "${name}"! Please remove or rename the duplicate entry.`, 'error', 3500);
+      if (nameInputs[i]) nameInputs[i].focus();
+      return false;
+    }
+    seenSubjects.add(key);
+  }
+
   return true;
 }
 
@@ -1052,12 +1067,23 @@ function saveStandardPresetFromForm(silentIfEmpty = false) {
   }
 
   const validSubjects = [];
-  for (const row of nonEmptyRows) {
+  const seenSubjectNames = new Set();
+  const presetNameInputs = elements.presetSubjectsRows
+    ? elements.presetSubjectsRows.querySelectorAll('.preset-subj-name')
+    : [];
+
+  for (let i = 0; i < draftPresetSubjects.length; i++) {
+    const row = draftPresetSubjects[i];
+    const hasName = (row.name || '').trim() !== '';
+    const hasPrice = row.price !== '' && row.price !== null && row.price !== undefined;
+    if (!hasName && !hasPrice) continue;
+
     const name = (row.name || '').trim();
     const price = parseFloat(row.price);
     if (!name) {
       showToast('⚠️ Please enter a subject name for all filled rows', 'error', 3000);
       switchSettingsTab('standards');
+      if (presetNameInputs[i]) presetNameInputs[i].focus();
       return false;
     }
     if (isNaN(price) || price < 0) {
@@ -1065,12 +1091,16 @@ function saveStandardPresetFromForm(silentIfEmpty = false) {
       switchSettingsTab('standards');
       return false;
     }
-    const existingSubj = validSubjects.find(s => s.name.toLowerCase() === name.toLowerCase());
-    if (existingSubj) {
-      existingSubj.price = price;
-    } else {
-      validSubjects.push({ id: row.id || generateUniqueId(), name, price });
+
+    const lowerName = name.toLowerCase();
+    if (seenSubjectNames.has(lowerName)) {
+      showToast(`⚠️ Duplicate subject "${name}"! Each subject can only be added once.`, 'error', 3500);
+      switchSettingsTab('standards');
+      if (presetNameInputs[i]) presetNameInputs[i].focus();
+      return false;
     }
+    seenSubjectNames.add(lowerName);
+    validSubjects.push({ id: row.id || generateUniqueId(), name, price });
   }
 
   if (validSubjects.length === 0) {
@@ -1088,15 +1118,33 @@ function saveStandardPresetFromForm(silentIfEmpty = false) {
     p => p.id !== editingPresetId && normalizeStandardKey(p.academicType, p.standard) === targetKey
   );
 
+  // Warn before saving if trying to save a subject name that already exists for this standard
+  if (existingConflict) {
+    const existingNames = new Set(
+      (existingConflict.subjects || []).map(s => (s.name || '').trim().toLowerCase())
+    );
+    const duplicateSubjects = validSubjects.filter(s => existingNames.has(s.name.toLowerCase()));
+    if (duplicateSubjects.length > 0) {
+      const dupList = duplicateSubjects.map(s => `"${s.name}"`).join(', ');
+      showToast(
+        `⚠️ Subject ${dupList} already saved for ${existingConflict.academicType} ${existingConflict.standard}. Use Edit to update it.`,
+        'error',
+        4000
+      );
+      switchSettingsTab('standards');
+      return false;
+    }
+  }
+
   let toastMsg = `Saved default subjects for ${academicType} ${standardName}!`;
 
   if (editingPresetId !== null) {
     const editIdx = appSettings.standardSubjects.findIndex(p => p.id === editingPresetId);
     if (editIdx >= 0) {
       if (existingConflict) {
-        // Merge into existing conflict and remove the old edited record
+        // Merge non-duplicate subjects into existing conflict and remove the old edited record
         existingConflict.standard = standardName;
-        existingConflict.subjects = validSubjects;
+        existingConflict.subjects = [...(existingConflict.subjects || []), ...validSubjects];
         appSettings.standardSubjects = appSettings.standardSubjects.filter(p => p.id !== editingPresetId);
       } else {
         appSettings.standardSubjects[editIdx] = {
@@ -1109,17 +1157,12 @@ function saveStandardPresetFromForm(silentIfEmpty = false) {
       toastMsg = `Updated default subjects for ${academicType} ${standardName}!`;
     }
   } else if (existingConflict) {
-    // Merge new subjects into existing standard preset
+    // Append new non-duplicate subjects into existing standard preset
     validSubjects.forEach(newSubj => {
-      const match = existingConflict.subjects.find(s => s.name.toLowerCase() === newSubj.name.toLowerCase());
-      if (match) {
-        match.price = newSubj.price;
-      } else {
-        existingConflict.subjects.push(newSubj);
-      }
+      existingConflict.subjects.push(newSubj);
     });
     existingConflict.standard = standardName;
-    toastMsg = `Merged subjects into ${academicType} ${standardName}!`;
+    toastMsg = `Added subjects to ${academicType} ${standardName}!`;
   } else {
     appSettings.standardSubjects.push({
       id: generateUniqueId(),
