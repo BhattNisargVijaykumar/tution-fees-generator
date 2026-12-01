@@ -112,7 +112,8 @@
                 <label for="academicNumber" id="academicNumberLabel">Class / Standard Number</label>
                 <div class="input-with-icon">
                   <i data-lucide="hash"></i>
-                  <input type="text" id="academicNumber" placeholder="e.g. 9th, 10th or 1, 2...">
+                  <input type="text" id="academicNumber" list="standardSuggestionsList" placeholder="e.g. 9th, 10th or 1, 2...">
+                  <datalist id="standardSuggestionsList"></datalist>
                 </div>
               </div>
             </div>
@@ -125,6 +126,24 @@
                   <i data-lucide="plus"></i> Add Subject / Item
                 </button>
               </div>
+
+              <!-- Dynamic Standard-wise Default Subjects Picker -->
+              <div class="default-subjects-picker" id="defaultSubjectsPicker" style="display: none;">
+                <div class="default-subjects-header">
+                  <div class="default-subjects-title">
+                    <i data-lucide="bookmark-check"></i>
+                    <span id="defaultSubjectsTitle">Default subjects for Standard</span>
+                  </div>
+                  <button type="button" id="btnAddAllDefaultSubjects" class="btn btn-sm btn-outline-primary">
+                    <i data-lucide="check-check"></i> Add All
+                  </button>
+                </div>
+                <div class="default-subjects-chips" id="defaultSubjectsChips">
+                  <!-- Populated dynamically by JS -->
+                </div>
+              </div>
+
+              <datalist id="defaultSubjectNamesList"></datalist>
 
               <div class="table-responsive">
                 <table class="items-edit-table" id="itemsTable">
@@ -335,7 +354,7 @@
 
     <!-- Modal 1: Settings Modal -->
     <div class="modal-overlay" id="settingsModal">
-      <div class="modal-card">
+      <div class="modal-card settings-modal-card">
         <div class="modal-header">
           <div class="modal-title">
             <i data-lucide="sliders"></i>
@@ -343,84 +362,156 @@
           </div>
           <button class="modal-close" id="btnCloseSettings">&times;</button>
         </div>
-        <div class="modal-body">
-          <p class="modal-help-text">These settings will be saved locally in your browser so you don't have to re-enter them each time.</p>
-          
-          <div class="form-group">
-            <label for="settingInstituteName">Tuition / Institute Name <span class="required">*</span></label>
-            <input type="text" id="settingInstituteName" placeholder="e.g. Creative Concepts">
-          </div>
 
-          <div class="form-group">
-            <label for="settingTagline">Institute Tagline / Subtitle</label>
-            <input type="text" id="settingTagline" placeholder="e.g. Learn Creatively, Succeed Naturally">
-          </div>
+        <div class="settings-tabs">
+          <button type="button" class="settings-tab-btn active" id="tabBtnGeneralSettings" data-tab="general">
+            <i data-lucide="building-2"></i>
+            <span>Institute & Invoice</span>
+          </button>
+          <button type="button" class="settings-tab-btn" id="tabBtnStandardsSettings" data-tab="standards">
+            <i data-lucide="book-marked"></i>
+            <span>Default Subjects</span>
+            <span class="tab-count-badge" id="standardsCountBadge">0</span>
+          </button>
+        </div>
 
-          <div class="form-group">
-            <label for="settingContactInfo">Contact Info & Address (Single Line)</label>
-            <input type="text" id="settingContactInfo" placeholder="e.g. 102 Science City Road, Ahmedabad | +91 98765 43210">
-          </div>
-
-          <div class="settings-two-cols">
-            <!-- Logo Upload -->
-            <div class="upload-box">
-              <label class="upload-label">
-                <i data-lucide="image"></i> Institute Logo (PNG, JPG, JPEG)
-              </label>
-              <div class="upload-dropzone" id="logoDropzone">
-                <img id="logoPreviewImg" src="" alt="Logo Preview" style="display: none;">
-                <div id="logoDropContent">
-                  <i data-lucide="upload-cloud"></i>
-                  <span>Click to browse or drop logo</span>
-                  <small>Max 2MB (PNG / JPG / JPEG)</small>
-                </div>
-                <input type="file" id="logoFileInput" accept="image/png, image/jpeg, image/jpg" style="display:none;">
-              </div>
-              <button type="button" id="btnRemoveLogo" class="btn btn-sm btn-outline text-danger" style="margin-top: 8px; display: none;">
-                <i data-lucide="trash-2"></i> Remove Logo
-              </button>
-            </div>
-
-            <!-- Signature Upload -->
-            <div class="upload-box">
-              <label class="upload-label">
-                <i data-lucide="pen-tool"></i> Authorized Signature (PNG, JPG, JPEG)
-              </label>
-              <div class="upload-dropzone" id="sigDropzone">
-                <img id="sigPreviewImg" src="" alt="Signature Preview" style="display: none;">
-                <div id="sigDropContent">
-                  <i data-lucide="signature"></i>
-                  <span>Click to browse or drop signature</span>
-                  <small>Transparent PNG recommended</small>
-                </div>
-                <input type="file" id="sigFileInput" accept="image/png, image/jpeg, image/jpg" style="display:none;">
-              </div>
-              <button type="button" id="btnRemoveSig" class="btn btn-sm btn-outline text-danger" style="margin-top: 8px; display: none;">
-                <i data-lucide="trash-2"></i> Remove Signature
-              </button>
-            </div>
-          </div>
-
-          <div class="form-grid-2" style="margin-top: 16px;">
+        <div class="modal-body" id="settingsModalBody">
+          <!-- Tab 1: General Institute & Invoice Settings -->
+          <div class="settings-tab-pane active" id="settingsTabGeneral">
+            <p class="modal-help-text">These settings will be saved locally in your browser so you don't have to re-enter them each time.</p>
+            
             <div class="form-group">
-              <label for="settingInvoicePrefix">Invoice Prefix</label>
-              <input type="text" id="settingInvoicePrefix" placeholder="e.g. INV or INV-">
+              <label for="settingInstituteName">Tuition / Institute Name <span class="required">*</span></label>
+              <input type="text" id="settingInstituteName" placeholder="e.g. Creative Concepts">
             </div>
+
             <div class="form-group">
-              <label for="settingNextInvoiceSeq">Next Invoice Number (Counter)</label>
-              <input type="number" id="settingNextInvoiceSeq" min="1" placeholder="1">
+              <label for="settingTagline">Institute Tagline / Subtitle</label>
+              <input type="text" id="settingTagline" placeholder="e.g. Learn Creatively, Succeed Naturally">
+            </div>
+
+            <div class="form-group">
+              <label for="settingContactInfo">Contact Info & Address (Single Line)</label>
+              <input type="text" id="settingContactInfo" placeholder="e.g. 102 Science City Road, Ahmedabad | +91 98765 43210">
+            </div>
+
+            <div class="settings-two-cols">
+              <!-- Logo Upload -->
+              <div class="upload-box">
+                <label class="upload-label">
+                  <i data-lucide="image"></i> Institute Logo (PNG, JPG, JPEG)
+                </label>
+                <div class="upload-dropzone" id="logoDropzone">
+                  <img id="logoPreviewImg" src="" alt="Logo Preview" style="display: none;">
+                  <div id="logoDropContent">
+                    <i data-lucide="upload-cloud"></i>
+                    <span>Click to browse or drop logo</span>
+                    <small>Max 2MB (PNG / JPG / JPEG)</small>
+                  </div>
+                  <input type="file" id="logoFileInput" accept="image/png, image/jpeg, image/jpg" style="display:none;">
+                </div>
+                <button type="button" id="btnRemoveLogo" class="btn btn-sm btn-outline text-danger" style="margin-top: 8px; display: none;">
+                  <i data-lucide="trash-2"></i> Remove Logo
+                </button>
+              </div>
+
+              <!-- Signature Upload -->
+              <div class="upload-box">
+                <label class="upload-label">
+                  <i data-lucide="pen-tool"></i> Authorized Signature (PNG, JPG, JPEG)
+                </label>
+                <div class="upload-dropzone" id="sigDropzone">
+                  <img id="sigPreviewImg" src="" alt="Signature Preview" style="display: none;">
+                  <div id="sigDropContent">
+                    <i data-lucide="signature"></i>
+                    <span>Click to browse or drop signature</span>
+                    <small>Transparent PNG recommended</small>
+                  </div>
+                  <input type="file" id="sigFileInput" accept="image/png, image/jpeg, image/jpg" style="display:none;">
+                </div>
+                <button type="button" id="btnRemoveSig" class="btn btn-sm btn-outline text-danger" style="margin-top: 8px; display: none;">
+                  <i data-lucide="trash-2"></i> Remove Signature
+                </button>
+              </div>
+            </div>
+
+            <div class="form-grid-2" style="margin-top: 16px;">
+              <div class="form-group">
+                <label for="settingInvoicePrefix">Invoice Prefix</label>
+                <input type="text" id="settingInvoicePrefix" placeholder="e.g. INV or INV-">
+              </div>
+              <div class="form-group">
+                <label for="settingNextInvoiceSeq">Next Invoice Number (Counter)</label>
+                <input type="number" id="settingNextInvoiceSeq" min="1" placeholder="1">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="settingCurrency">Currency Symbol</label>
+              <select id="settingCurrency">
+                <option value="₹">₹ (INR - Indian Rupee)</option>
+                <option value="$">$ (USD - US Dollar)</option>
+                <option value="€">€ (EUR - Euro)</option>
+                <option value="£">£ (GBP - British Pound)</option>
+                <option value="AED">AED (UAE Dirham)</option>
+              </select>
             </div>
           </div>
 
-          <div class="form-group">
-            <label for="settingCurrency">Currency Symbol</label>
-            <select id="settingCurrency">
-              <option value="₹">₹ (INR - Indian Rupee)</option>
-              <option value="$">$ (USD - US Dollar)</option>
-              <option value="€">€ (EUR - Euro)</option>
-              <option value="£">£ (GBP - British Pound)</option>
-              <option value="AED">AED (UAE Dirham)</option>
-            </select>
+          <!-- Tab 2: Standard-wise Default Subjects & Prices -->
+          <div class="settings-tab-pane" id="settingsTabStandards">
+            <p class="modal-help-text">Save default subjects and fees standard-wise. When you enter a matching standard on an invoice, you can quickly select those subjects with their stored prices.</p>
+
+            <div class="standard-editor-box">
+              <div class="standard-editor-header">
+                <h4 id="standardEditorTitle">Add Standard Default Subjects</h4>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="presetAcademicType">Standard / Level</label>
+                  <select id="presetAcademicType">
+                    <option value="Class">School Class (Std)</option>
+                    <option value="Semester">College Semester (Sem)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="presetStandardName">Standard / Semester <span class="required">*</span></label>
+                  <input type="text" id="presetStandardName" placeholder="e.g. 10th, 9th or Sem 3">
+                </div>
+              </div>
+
+              <div class="preset-subjects-wrapper">
+                <div class="preset-subjects-header">
+                  <label>Subjects & Default Fees</label>
+                  <button type="button" id="btnAddPresetSubjectRow" class="btn btn-sm btn-secondary">
+                    <i data-lucide="plus"></i> Add Subject
+                  </button>
+                </div>
+                <div class="preset-subjects-rows" id="presetSubjectsRows">
+                  <!-- Dynamic rows injected by JS -->
+                </div>
+              </div>
+
+              <div class="standard-editor-actions">
+                <button type="button" id="btnCancelPresetEdit" class="btn btn-sm btn-outline" style="display: none;">
+                  Cancel Edit
+                </button>
+                <button type="button" id="btnSaveStandardPreset" class="btn btn-sm btn-primary">
+                  <i data-lucide="plus-circle"></i> <span id="btnSaveStandardPresetText">Save Standard Subjects</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="saved-standards-section">
+              <div class="saved-standards-heading">Saved Standard Presets</div>
+              <div class="saved-standards-list" id="savedStandardsList">
+                <!-- Populated dynamically by JS -->
+              </div>
+              <p class="no-standards-msg" id="noStandardsMsg" style="display: none;">
+                No standard-wise default subjects saved yet. Add your first standard above!
+              </p>
+            </div>
           </div>
         </div>
         <div class="modal-footer">
